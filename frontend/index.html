@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rossmann Sales Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ── Design tokens ───────────────────────────────────────── */
+    :root {
+      --bg:          #FFF0F5;
+      --surface:     #FFFFFF;
+      --surface-2:   #FDE8F0;
+      --border:      #F5C6DC;
+      --border-deep: #EBA0C4;
+
+      --pink-50:  #FFF0F5;
+      --pink-100: #FFD6E8;
+      --pink-200: #FFB3D1;
+      --pink-300: #FF80B0;
+      --pink-400: #FF4D8F;
+      --pink-500: #E91E8C;
+      --pink-600: #C2186F;
+
+      --text-head: #2D0E1E;
+      --text-body: #5A2D45;
+      --text-mute: #9C6B82;
+      --text-inv:  #FFFFFF;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 22px;
+
+      --shadow-sm: 0 1px 4px rgba(200,80,130,.08);
+      --shadow-md: 0 4px 20px rgba(200,80,130,.12);
+      --shadow-lg: 0 8px 40px rgba(200,80,130,.18);
+
+      --font-display: 'DM Serif Display', Georgia, serif;
+      --font-body:    'Inter', system-ui, sans-serif;
+      --font-mono:    'JetBrains Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text-body);
+      min-height: 100vh;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #FFD6E8 0%, #FFFFFF 60%, #FFF0F5 100%);
+      border-bottom: 1.5px solid var(--border);
+      padding: 28px 40px 24px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-left h1 {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      color: var(--text-head);
+      line-height: 1.1;
+    }
+    .header-left h1 em {
+      font-style: italic;
+      color: var(--pink-500);
+    }
+    .header-left p {
+      margin-top: 6px;
+      font-size: 0.88rem;
+      color: var(--text-mute);
+      letter-spacing: .02em;
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 99px;
+      background: var(--pink-100);
+      color: var(--pink-600);
+      border: 1px solid var(--border-deep);
+      letter-spacing: .04em;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    main {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 32px 24px 60px;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 28px;
+    }
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    /* ── Card ────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 30px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      color: var(--text-head);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--pink-400);
+      flex-shrink: 0;
+    }
+
+    /* ── Form grid ───────────────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 20px;
+    }
+    .form-grid .full { grid-column: 1 / -1; }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-mute);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 9px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      color: var(--text-head);
+      outline: none;
+      transition: border-color .18s, box-shadow .18s;
+    }
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--pink-400);
+      box-shadow: 0 0 0 3px rgba(233,30,140,.10);
+    }
+
+    .toggle-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .toggle-btn {
+      flex: 1;
+      padding: 9px 8px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-mute);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .toggle-btn.active {
+      background: var(--pink-100);
+      border-color: var(--pink-400);
+      color: var(--pink-600);
+      font-weight: 600;
+    }
+    .toggle-btn:hover:not(.active) {
+      border-color: var(--border-deep);
+      background: var(--surface-2);
+    }
+
+    .section-divider {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 4px 0;
+    }
+    .section-divider span {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text-mute);
+      white-space: nowrap;
+    }
+    .section-divider hr {
+      flex: 1;
+      border: none;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── Submit button ───────────────────────────────────────── */
+    .btn-predict {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--pink-400) 0%, var(--pink-500) 100%);
+      color: var(--text-inv);
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: .03em;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(233,30,140,.30);
+      transition: transform .15s, box-shadow .15s, opacity .15s;
+    }
+    .btn-predict:hover { transform: translateY(-1px); box-shadow: 0 6px 22px rgba(233,30,140,.38); }
+    .btn-predict:active { transform: translateY(0); }
+    .btn-predict:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+    /* ── Sidebar: Result card ────────────────────────────────── */
+    .result-card {
+      background: linear-gradient(160deg, #FFF0F5 0%, #FFFFFF 50%);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 26px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .result-placeholder {
+      text-align: center;
+      padding: 36px 0;
+    }
+    .result-placeholder .icon {
+      font-size: 2.6rem;
+      margin-bottom: 12px;
+    }
+    .result-placeholder p {
+      font-size: 0.88rem;
+      color: var(--text-mute);
+      line-height: 1.5;
+    }
+
+    .result-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-mute);
+      margin-bottom: 8px;
+    }
+    .result-value {
+      font-family: var(--font-display);
+      font-size: 3rem;
+      color: var(--pink-500);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .result-currency {
+      font-size: 1.4rem;
+      color: var(--pink-300);
+      vertical-align: super;
+      margin-right: 4px;
+    }
+    .result-sub {
+      font-size: 0.82rem;
+      color: var(--text-mute);
+      margin-bottom: 24px;
+    }
+
+    .result-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .chip {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      color: var(--pink-600);
+      border: 1px solid var(--border);
+    }
+    .chip.highlight {
+      background: var(--pink-100);
+      border-color: var(--border-deep);
+    }
+
+    .result-features {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-top: 8px;
+    }
+    .result-features h4 {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-mute);
+      margin-bottom: 10px;
+    }
+    .feat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      padding: 3px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .feat-row:last-child { border-bottom: none; }
+    .feat-row .fk { color: var(--text-mute); }
+    .feat-row .fv { font-weight: 600; font-family: var(--font-mono); color: var(--text-head); font-size: 0.78rem; }
+
+    /* ── Charts row ──────────────────────────────────────────── */
+    .charts-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 700px) {
+      .charts-row { grid-template-columns: 1fr; }
+    }
+
+    /* ── Insights table ──────────────────────────────────────── */
+    .insights-row {
+      grid-column: 1 / -1;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--text-mute);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1.5px solid var(--border);
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-body);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--pink-50); }
+    .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+    .tag-high   { background: #FFE8F0; color: var(--pink-600); }
+    .tag-medium { background: #FFF5C0; color: #7A5E00; }
+    .tag-low    { background: #E8F5E9; color: #2E7D32; }
+
+    /* ── Error banner ────────────────────────────────────────── */
+    .error-banner {
+      background: #FFF0F0;
+      border: 1.5px solid #FFB3B3;
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #C62828;
+      margin-top: 12px;
+      display: none;
+    }
+
+    /* ── Spinner ─────────────────────────────────────────────── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2.5px solid rgba(255,255,255,.5);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    /* ── Fade-in ─────────────────────────────────────────────── */
+    @keyframes fadeUp {
+      from { opacity:0; transform: translateY(12px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp .35s ease both; }
+  </style>
+</head>
+
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────── -->
+<header>
+  <div class="header-left">
+    <h1>Rossmann <em>Sales Predictor</em></h1>
+    <p>XGBoost · Rossmann Store Dataset · Feature-engineered pipeline</p>
+  </div>
+  <span class="badge" id="modelStatus">⬤ Connecting…</span>
+</header>
+
+<!-- ── Main grid ──────────────────────────────────────────────── -->
+<main>
+
+  <!-- LEFT: Form -->
+  <div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> Store &amp; Date Inputs</div>
+
+      <div class="form-grid">
+
+        <!-- Date -->
+        <div class="field">
+          <label>Prediction Date</label>
+          <input type="date" id="date" value="" />
+        </div>
+
+        <!-- Customers -->
+        <div class="field">
+          <label>Expected Customers</label>
+          <input type="number" id="customers" placeholder="e.g. 650" min="0" />
+        </div>
+
+        <div class="section-divider full">
+          <hr/><span>Store Profile</span><hr/>
+        </div>
+
+        <!-- Store Type -->
+        <div class="field">
+          <label>Store Type</label>
+          <select id="store_type">
+            <option value="a">Type A — Standard</option>
+            <option value="b">Type B — Large format</option>
+            <option value="c">Type C — Small satellite</option>
+            <option value="d">Type D — Hypermarket</option>
+          </select>
+        </div>
+
+        <!-- Assortment -->
+        <div class="field">
+          <label>Assortment</label>
+          <select id="assortment">
+            <option value="a">Basic (a)</option>
+            <option value="b">Extra (b)</option>
+            <option value="c">Extended (c)</option>
+          </select>
+        </div>
+
+        <!-- State Holiday -->
+        <div class="field">
+          <label>State Holiday</label>
+          <select id="state_holiday">
+            <option value="0">None</option>
+            <option value="a">Public holiday (a)</option>
+            <option value="b">Easter holiday (b)</option>
+            <option value="c">Christmas (c)</option>
+          </select>
+        </div>
+
+        <!-- School Holiday -->
+        <div class="field">
+          <label>School Holiday</label>
+          <div class="toggle-row">
+            <button class="toggle-btn active" data-id="school_holiday" data-val="0">No</button>
+            <button class="toggle-btn"        data-id="school_holiday" data-val="1">Yes</button>
+          </div>
+        </div>
+
+        <div class="section-divider full">
+          <hr/><span>Promotions</span><hr/>
+        </div>
+
+        <!-- Promo -->
+        <div class="field">
+          <label>Running Promo Today?</label>
+          <div class="toggle-row">
+            <button class="toggle-btn active" data-id="promo" data-val="0">No</button>
+            <button class="toggle-btn"        data-id="promo" data-val="1">Yes</button>
+          </div>
+        </div>
+
+        <!-- Promo2 -->
+        <div class="field">
+          <label>Consecutive Promo (Promo2)?</label>
+          <div class="toggle-row">
+            <button class="toggle-btn active" data-id="promo2" data-val="0">No</button>
+            <button class="toggle-btn"        data-id="promo2" data-val="1">Yes</button>
+          </div>
+        </div>
+
+        <!-- PromoInterval -->
+        <div class="field full" id="promoIntervalField" style="display:none;">
+          <label>Promo2 Interval</label>
+          <select id="promo_interval">
+            <option value="Jan,Apr,Jul,Oct">Jan, Apr, Jul, Oct</option>
+            <option value="Feb,May,Aug,Nov">Feb, May, Aug, Nov</option>
+            <option value="Mar,Jun,Sep,Dec">Mar, Jun, Sep, Dec</option>
+          </select>
+        </div>
+
+        <div class="section-divider full">
+          <hr/><span>Competition</span><hr/>
+        </div>
+
+        <!-- Competition Distance -->
+        <div class="field">
+          <label>Competition Distance (m)</label>
+          <input type="number" id="competition_distance" placeholder="e.g. 1200" min="0" />
+        </div>
+
+        <!-- Competition Open Since -->
+        <div class="field">
+          <label>Competitor Open Since</label>
+          <input type="month" id="comp_since" />
+        </div>
+
+      </div><!-- /.form-grid -->
+
+      <div class="error-banner" id="errorBanner"></div>
+
+      <button class="btn-predict" id="predictBtn" onclick="submitPrediction()">
+        Predict Sales
+      </button>
+    </div><!-- /.card -->
+  </div>
+
+  <!-- RIGHT: Result -->
+  <div>
+    <div class="result-card" id="resultCard">
+      <div class="result-placeholder" id="resultPlaceholder">
+        <div class="icon">🌸</div>
+        <p>Fill in the store details and click <strong>Predict Sales</strong> to see the forecast.</p>
+      </div>
+      <div id="resultContent" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> Promo Lift by Store Type</div>
+      <canvas id="promoChart" height="220"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> Sales by Day of Week</div>
+      <canvas id="dowChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- Insights table -->
+  <div class="insights-row">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> Feature Impact Reference</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Description</th>
+            <th>Typical Impact</th>
+            <th>Effect</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Promo</strong></td><td>Same-day promotional discount active</td><td><span class="tag tag-high">High</span></td><td>+15–25% lift</td></tr>
+          <tr><td><strong>Customers</strong></td><td>Foot traffic count on the day</td><td><span class="tag tag-high">High</span></td><td>Strong positive correlation</td></tr>
+          <tr><td><strong>StoreType</strong></td><td>A/B/C/D store format category</td><td><span class="tag tag-high">High</span></td><td>B-type stores avg highest sales</td></tr>
+          <tr><td><strong>DayOfWeek</strong></td><td>Weekday vs weekend pattern</td><td><span class="tag tag-medium">Medium</span></td><td>Mon highest; Sun lowest (closed)</td></tr>
+          <tr><td><strong>Promo2</strong></td><td>Participation in rolling promo cycle</td><td><span class="tag tag-medium">Medium</span></td><td>+5–10% on active months</td></tr>
+          <tr><td><strong>CompetitionDistance</strong></td><td>Nearest competitor proximity</td><td><span class="tag tag-low">Low</span></td><td>Closer = slightly lower sales</td></tr>
+          <tr><td><strong>SchoolHoliday</strong></td><td>State school holiday indicator</td><td><span class="tag tag-low">Low</span></td><td>Minor uptick in family stores</td></tr>
+          <tr><td><strong>StateHoliday</strong></td><td>Public / Easter / Christmas</td><td><span class="tag tag-medium">Medium</span></td><td>Most stores closed; spikes on open days</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main><!-- /main -->
+
+
+<!-- ── Scripts ─────────────────────────────────────────────────── -->
+<script>
+  /* ── Config ─────────────────────────────────────────────── */
+  const API = "http://localhost:5000";   // ← change to your deployed URL
+
+  /* ── Toggle buttons ─────────────────────────────────────── */
+  const toggleState = { school_holiday: "0", promo: "0", promo2: "0" };
+
+  document.querySelectorAll(".toggle-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id  = btn.dataset.id;
+      const val = btn.dataset.val;
+      toggleState[id] = val;
+      document.querySelectorAll(`[data-id="${id}"]`).forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (id === "promo2") {
+        document.getElementById("promoIntervalField").style.display = val === "1" ? "block" : "none";
+      }
+    });
+  });
+
+  /* ── Set default date to today ───────────────────────────── */
+  document.getElementById("date").value = new Date().toISOString().split("T")[0];
+
+  /* ── Health check ────────────────────────────────────────── */
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/health`);
+      const d = await r.json();
+      const el = document.getElementById("modelStatus");
+      el.textContent = d.model_loaded ? "⬤ Model ready" : "⬤ API up (no model)";
+      el.style.background = d.model_loaded ? "#D4EDDA" : "#FFF3CD";
+      el.style.color       = d.model_loaded ? "#155724" : "#856404";
+      el.style.borderColor = d.model_loaded ? "#C3E6CB" : "#FFEAA7";
+    } catch {
+      const el = document.getElementById("modelStatus");
+      el.textContent = "⬤ API offline";
+      el.style.background = "#FFE8E8";
+      el.style.color = "#C62828";
+    }
+  }
+  checkHealth();
+
+  /* ── Submit prediction ───────────────────────────────────── */
+  async function submitPrediction() {
+    const btn = document.getElementById("predictBtn");
+    const err = document.getElementById("errorBanner");
+    err.style.display = "none";
+
+    // Collect competition open-since
+    const compSince = document.getElementById("comp_since").value;
+    let compYear = 0, compMonth = 0;
+    if (compSince) {
+      [compYear, compMonth] = compSince.split("-").map(Number);
+    }
+
+    const body = {
+      date                          : document.getElementById("date").value,
+      customers                     : parseFloat(document.getElementById("customers").value) || 600,
+      store_type                    : document.getElementById("store_type").value,
+      assortment                    : document.getElementById("assortment").value,
+      state_holiday                 : document.getElementById("state_holiday").value,
+      school_holiday                : parseInt(toggleState.school_holiday),
+      promo                         : parseInt(toggleState.promo),
+      promo2                        : parseInt(toggleState.promo2),
+      promo_interval                : document.getElementById("promo_interval").value,
+      competition_distance          : parseFloat(document.getElementById("competition_distance").value) || 1000,
+      competition_open_since_year   : compYear,
+      competition_open_since_month  : compMonth,
+    };
+
+    if (!body.date) {
+      err.textContent = "Please select a prediction date.";
+      err.style.display = "block";
+      return;
+    }
+
+    btn.disabled  = true;
+    btn.innerHTML = '<span class="spinner"></span> Predicting…';
+
+    try {
+      const res  = await fetch(`${API}/predict`, {
+        method  : "POST",
+        headers : { "Content-Type": "application/json" },
+        body    : JSON.stringify(body),
+      });
+      const data = await res.json();
+
+      if (data.error) throw new Error(data.error);
+
+      renderResult(data, body);
+    } catch (e) {
+      err.textContent = "Error: " + e.message;
+      err.style.display = "block";
+    } finally {
+      btn.disabled  = false;
+      btn.innerHTML = "Predict Sales";
+    }
+  }
+
+  /* ── Render result ───────────────────────────────────────── */
+  function renderResult(data, inputs) {
+    const sales     = data.predicted_sales;
+    const logSales  = data.log_sales;
+    const features  = data.features_used || {};
+
+    document.getElementById("resultPlaceholder").style.display = "none";
+    const container = document.getElementById("resultContent");
+    container.style.display = "block";
+    container.classList.remove("fade-up");
+    void container.offsetWidth;   // reflow for re-trigger
+    container.classList.add("fade-up");
+
+    const promoActive = features.Promo2Active === 1 || features.Promo === 1;
+    const isWeekend   = features.IsWeekend   === 1;
+
+    const keyFeats = Object.entries(features)
+      .filter(([k]) => ["DayOfWeek","Month","WeekOfYear","IsWeekend","CompetitionAge","Promo2Duration","LogCompDist"].includes(k))
+      .map(([k,v]) => `<div class="feat-row"><span class="fk">${k}</span><span class="fv">${typeof v === "number" ? v.toFixed(2) : v}</span></div>`)
+      .join("");
+
+    container.innerHTML = `
+      <div class="result-label">Predicted Daily Sales</div>
+      <div class="result-value">
+        <span class="result-currency">€</span>${sales.toLocaleString("en-DE", {maximumFractionDigits:0})}
+      </div>
+      <div class="result-sub">log-scale: ${logSales} &nbsp;·&nbsp; ${inputs.date}</div>
+
+      <div class="result-chips">
+        <span class="chip highlight">Store ${inputs.store_type.toUpperCase()}</span>
+        <span class="chip">${inputs.assortment === "a" ? "Basic" : inputs.assortment === "b" ? "Extra" : "Extended"} assortment</span>
+        ${inputs.promo === 1   ? '<span class="chip highlight">🏷 Promo active</span>' : ''}
+        ${inputs.promo2 === 1  ? '<span class="chip">📅 Promo2 running</span>' : ''}
+        ${inputs.school_holiday === 1 ? '<span class="chip">🏫 School holiday</span>' : ''}
+        ${isWeekend ? '<span class="chip">🛒 Weekend</span>' : ''}
+      </div>
+
+      <div class="result-features">
+        <h4>Derived Features</h4>
+        ${keyFeats}
+      </div>
+    `;
+
+    // Update bar chart to show this prediction vs typical range
+    updatePredictionBar(sales);
+  }
+
+  /* ── Charts ──────────────────────────────────────────────── */
+  // Promo Lift by Store Type (static from training EDA)
+  const promoData = {
+    labels   : ["Type A", "Type B", "Type C", "Type D"],
+    noPromo  : [5200,  9400,  3800,  6100],
+    withPromo: [6500, 11200,  4700,  7800],
+  };
+
+  const pink400 = "#FF4D8F";
+  const pink200 = "#FFB3D1";
+  const pink100 = "#FFD6E8";
+
+  const promoCtx = document.getElementById("promoChart").getContext("2d");
+  new Chart(promoCtx, {
+    type: "bar",
+    data: {
+      labels  : promoData.labels,
+      datasets: [
+        { label: "No Promo",  data: promoData.noPromo,   backgroundColor: pink200, borderRadius: 6 },
+        { label: "With Promo",data: promoData.withPromo, backgroundColor: pink400, borderRadius: 6 },
+      ],
+    },
+    options: {
+      plugins : { legend: { labels: { color: "#5A2D45", font: { family: "Inter", size: 12 } } } },
+      scales  : {
+        x: { grid: { display: false }, ticks: { color: "#9C6B82" } },
+        y: { grid: { color: "#F5C6DC" }, ticks: { color: "#9C6B82", callback: v => "€" + v.toLocaleString() } },
+      },
+    },
+  });
+
+  // Day of Week sales (static from training EDA)
+  const dowCtx = document.getElementById("dowChart").getContext("2d");
+  const dowChart = new Chart(dowCtx, {
+    type: "bar",
+    data: {
+      labels  : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      datasets: [{
+        label          : "Avg Sales",
+        data           : [7100, 6800, 6600, 6700, 7300, 6200],
+        backgroundColor: ["#FF4D8F","#FF80B0","#FFB3D1","#FFB3D1","#FF80B0","#FFAECF"],
+        borderRadius   : 7,
+      }],
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales : {
+        x: { grid: { display: false }, ticks: { color: "#9C6B82" } },
+        y: { grid: { color: "#F5C6DC" }, ticks: { color: "#9C6B82", callback: v => "€" + v.toLocaleString() } },
+      },
+    },
+  });
+
+  let predLineChart = null;
+
+  function updatePredictionBar(sales) {
+    // Add a subtle annotation line on dowChart if Chart.js annotation plugin available
+    // Instead, update the dow chart datasets to include the predicted daily sales as a reference line
+    // We'll just update a title
+    dowChart.options.plugins.title = {
+      display : true,
+      text    : `Your prediction: €${sales.toLocaleString("en-DE", {maximumFractionDigits:0})}`,
+      color   : "#E91E8C",
+      font    : { family: "Inter", weight: "600", size: 12 },
+      padding : { bottom: 6 },
+    };
+    dowChart.update();
+  }
+</script>
+
+</body>
+</html>
